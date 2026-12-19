@@ -2,6 +2,7 @@ import { MarkdownRenderChild, Plugin, PluginSettingTab, Setting, Notice, type Co
 import { codeBlocks, parse, specialLanguages, wrapSelection } from './markup';
 import { decorateCode, renderCode } from './render';
 import { emphasisField } from './editor';
+import { plainCodeTab } from './tab';
 import { t } from './i18n';
 
 import { defaults, readSettings, type Settings, type Language } from './settings';
@@ -19,7 +20,7 @@ export default class CodeEmphasis extends Plugin {
     this.register(() => { this.styledDocuments.forEach(doc => { doc.body.removeClass('code-emphasis-font', 'code-emphasis-background'); doc.body.setCssProps({ '--code-emphasis-font-color': '', '--code-emphasis-background-color': '' }); }); this.styledDocuments.clear(); });
     this.register(() => { for (const child of this.renderedBlocks) child.unload(); this.renderedBlocks.clear(); });
     this.addSettingTab(new EmphasisSettings(this));
-    this.registerEditorExtension(emphasisField);
+    this.registerEditorExtension([emphasisField, plainCodeTab]);
     this.highlightCommand = this.addCommand({
       id: 'highlight-selection', name: this.text('command'),
       editorCheckCallback: (checking, editor) => {

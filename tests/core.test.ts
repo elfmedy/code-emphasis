@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
+import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
+import { plainCodeTab } from '../src/tab';
 import { parse, codeBlocks, wrapSelection } from '../src/markup';
 import { decorateCode, renderCode } from '../src/render';
 import { messageFor } from '../src/messages';
@@ -72,6 +75,50 @@ test('long fences contain shorter literal fences', () => {
   assert.equal(codeBlocks(source).length, 1);
   assert.equal(source.slice(codeBlocks(source)[0].from, codeBlocks(source)[0].to), '```\n^^x^^\n');
 });
+function pressTab(source: string, options: { shift?: boolean; readOnly?: boolean; selection?: EditorSelection } = {}) {
+  let fallback = false;
+  const defaultTab = keymap.of([{ key: 'Tab', shift: indent, run: indent }]);
+  function indent() { fallback = true; return true; }
+  let state = EditorState.create({
+    doc: source.replace('|', ''),
+    selection: options.selection ?? { anchor: source.indexOf('|') },
+    extensions: [defaultTab, plainCodeTab, EditorState.allowMultipleSelections.of(true), EditorState.readOnly.of(!!options.readOnly)],
+  });
+  const before = state;
+  const view = { state, dispatch(spec: TransactionSpec) { state = state.update(spec).state; } } as EditorView;
+  const event = { key: 'Tab', keyCode: 9, shiftKey: !!options.shift } as KeyboardEvent;
+  assert.equal(runScopeHandlers(view, event, 'editor'), true);
+  if (fallback) assert.equal(state, before);
+  return { state, fallback };
+}
+
+test('Tab inserts four spaces at the cursor in unlabeled code, including empty lines and open fences', () => {
+  for (const source of ['```\n中😀|文\n```', '~~~  \n|abc\n~~~', '```\n|\n```', '```\nabc|\n```', '```\nabc|']) {
+    const { state, fallback } = pressTab(source);
+    assert.equal(fallback, false);
+    assert.equal(state.doc.toString(), source.replace('|', '    '));
+    assert.equal(state.selection.main.head, source.indexOf('|') + 4);
+    assert.equal(state.selection.main.empty, true);
+  }
+});
+
+test('Tab passes through on labeled blocks, fences, prose and lists', () => {
+  for (const label of ['js', 'mermaid', 'dataview', ' custom-plugin', '{#example}']) {
+    assert.ok(pressTab('```\nplain\n```\n```' + label + '\na|b\n```').fallback);
+  }
+  for (const source of ['```|\nabc\n```', '```\nabc\n|```', '```\nabc\n```\ntext|', '- item|']) {
+    assert.ok(pressTab(source).fallback);
+  }
+});
+
+test('Tab passes through for selections, multiple cursors, read-only editors and Shift + Tab', () => {
+  const source = '```\na|bc\n```';
+  assert.ok(pressTab(source, { selection: EditorSelection.single(4, 6) }).fallback);
+  assert.ok(pressTab(source, { selection: EditorSelection.create([EditorSelection.cursor(4), EditorSelection.cursor(6)]) }).fallback);
+  assert.ok(pressTab(source, { readOnly: true }).fallback);
+  assert.ok(pressTab(source, { shift: true }).fallback);
+});
+
 test('DOM handles split token markers and literal HTML safely', () => {
   const dom = new JSDOM('<pre><code><span class="token">^</span>^a &lt;b&gt;^<span class="token">^</span> + ^^two^^</code></pre>');
   const code = dom.window.document.querySelector('code')!;

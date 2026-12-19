@@ -28,6 +28,7 @@ Selecting multiple lines highlights each nonblank line. To remove a highlight, d
 - **Live Preview:** markers stay hidden until you move the cursor into a highlight or select across it. Only that fragment opens for editing.
 - **Reading view:** shows highlights without markers.
 - **Source mode:** shows the original markers.
+- **Tab** inserts four spaces at a single cursor inside a top-level code block whose opening fence has no language or other label. Selections and Shift + Tab keep their usual behavior.
 - **Copy code:** the Reading view button removes markers and keeps your comments, indentation and backslashes. Normal editor copy keeps the selected source.
 
 Code and comments use the same style. Backslashes stay unchanged: `\^^fff^^` displays and copies as `\fff`. Highlights cannot span line breaks or nest; unmatched markers stay visible. Paired literal `^^` are treated as markers.
